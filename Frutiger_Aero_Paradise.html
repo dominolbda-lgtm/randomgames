@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frutiger Aero: Paradise</title>
+<style>
+:root{--glass:rgba(13,145,205,.30);--line:rgba(210,250,255,.8)}
+*{box-sizing:border-box}
+body{margin:0;background:#061b2b;color:white;font-family:Arial,Helvetica,sans-serif;overflow:hidden}
+#game{display:block;width:100vw;height:100vh;background:#54c9ee}
+.hud{position:fixed;z-index:2;padding:13px 18px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(135deg,rgba(20,178,231,.72),rgba(8,79,151,.55));box-shadow:0 0 22px #55dfff88,inset 0 0 15px #ffffff55;text-shadow:0 2px 4px #07517d}
+#count{top:16px;left:16px;font-size:20px;font-weight:bold}
+#title{top:16px;right:16px;font-size:19px;font-weight:bold}
+#hint{bottom:16px;right:16px;line-height:1.45;font-size:14px}
+#health{bottom:16px;left:16px;font-size:19px;font-weight:bold}
+#message{position:fixed;z-index:3;top:18%;left:50%;transform:translateX(-50%);padding:12px 22px;border-radius:16px;background:#087fbd99;border:1px solid #d5faff;box-shadow:0 0 20px #58dfff88;text-align:center;font-weight:bold}
+#start{position:fixed;z-index:5;inset:0;display:grid;place-items:center;background:linear-gradient(#075b8b99,#021b34cc)}
+.panel{max-width:520px;margin:20px;padding:30px;text-align:center;border-radius:25px;border:1px solid #c9f8ff;background:linear-gradient(145deg,#26bde8e8,#07569beF);box-shadow:0 0 45px #4bdcff88}
+h1{margin:0 0 10px;font-size:clamp(28px,5vw,46px);text-shadow:0 3px 8px #07517d}
+button{border:0;border-radius:999px;padding:13px 28px;background:linear-gradient(#fff,#b9f4ff);color:#07517d;font-size:17px;font-weight:bold;cursor:pointer;box-shadow:0 4px 15px #003d6677}
+small{opacity:.9}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="count" class="hud">🫧 Bubbles: <span id="score">0</span> / 5</div>
+<div id="title" class="hud">🌊 FRUTIGER AERO: PARADISE</div>
+<div id="health" class="hud">💙 Explore peacefully</div>
+<div id="hint" class="hud">WASD – Move<br>← → or mouse – Look<br>Collect the glowing bubbles</div>
+<div id="message">Explore the beautiful world!</div>
+<div id="start"><div class="panel"><h1>FRUTIGER AERO<br>PARADISE</h1><p>A peaceful first-person adventure in a bright aquatic paradise.</p><p>Collect all 5 glowing bubbles. No weapons. No enemies.</p><p><small>WASD to move · Arrow keys or mouse to look · Shift to move faster</small></p><button id="play">START EXPLORING</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),message=document.getElementById('message'),start=document.getElementById('start');
+let W=innerWidth,H=innerHeight, playing=false,score=0,last=0;
+function resize(){W=canvas.width=innerWidth;H=canvas.height=innerHeight}
+addEventListener('resize',resize);resize();
+const map=[
+"1111111111111111",
+"1000000000000001",
+"1020000000003001",
+"1000000000000001",
+"1000110001100001",
+"1000000000000001",
+"1004000000000001",
+"1000000000000001",
+"1000001100000001",
+"1000000000000001",
+"1000000000005001",
+"1000000000000001",
+"1111111111111111"
+];
+const bubbles=[
+{x:3.5,y:2.5,taken:false},{x:12.5,y:2.5,taken:false},
+{x:2.5,y:6.5,taken:false},{x:8.5,y:9.5,taken:false},
+{x:12.5,y:10.5,taken:false}
+];
+let px=2.5,py=2.5,angle=.15;
+const keys={};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].includes(e.key))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let dragging=false,lastX=0;
+canvas.addEventListener('mousedown',e=>{dragging=true;lastX=e.clientX});
+addEventListener('mouseup',()=>dragging=false);
+addEventListener('mousemove',e=>{if(playing&&dragging){angle+=(e.clientX-lastX)*.004;lastX=e.clientX}});
+document.getElementById('play').onclick=()=>{playing=true;start.style.display='none';canvas.requestPointerLock?.()};
+document.addEventListener('pointerlockchange',()=>{});
+addEventListener('mousemove',e=>{if(playing&&document.pointerLockElement===canvas)angle+=e.movementX*.0025});
+function wall(x,y){let mx=Math.floor(x),my=Math.floor(y);return !map[my]||map[my][mx]==='1'}
+function move(dx,dy){if(!wall(px+dx,py))px+=dx;if(!wall(px,py+dy))py+=dy}
+function cast(a){
+ let sin=Math.sin(a),cos=Math.cos(a),d=0,hit=0,side=0;
+ while(d<22){d+=.025;let x=px+cos*d,y=py+sin*d;if(wall(x,y)){hit=1;side=(Math.floor(x)!==Math.floor(px+cos*(d-.025)))?0:1;break}}
+ return {d:Math.max(.05,d*Math.cos(a-angle)),side};
+}
+function draw(){
+ const horizon=H*.49;
+ let sky=ctx.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,'#168fd5');sky.addColorStop(.7,'#8eeaff');sky.addColorStop(1,'#e0ffff');ctx.fillStyle=sky;ctx.fillRect(0,0,W,horizon);
+ // soft clouds
+ ctx.fillStyle='rgba(255,255,255,.72)';
+ for(let i=0;i<7;i++){let x=((i*237-angle*28)%(W+200)+W+200)%(W+200)-100,y=35+(i%3)*45;ctx.beginPath();ctx.arc(x,y,28,0,7);ctx.arc(x+28,y-8,34,0,7);ctx.arc(x+60,y,25,0,7);ctx.fill()}
+ let sea=ctx.createLinearGradient(0,horizon,0,H);sea.addColorStop(0,'#72e9f4');sea.addColorStop(1,'#087bb4');ctx.fillStyle=sea;ctx.fillRect(0,horizon,W,H-horizon);
+ // reflective floor stripes
+ for(let i=0;i<12;i++){let y=horizon+(i*i+10);ctx.fillStyle=`rgba(220,255,255,${.04+i*.008})`;ctx.fillRect(0,y,W,2)}
+ const fov=Math.PI/3,cols=Math.ceil(W/3);
+ for(let x=0;x<cols;x++){
+  let a=angle+(x/cols-.5)*fov,r=cast(a),dist=r.d;
+  let wh=Math.min(H*1.6,H*.9/dist),top=horizon-wh/2;
+  let shade=Math.max(65,220-dist*18-(r.side?28:0));
+  let grad=ctx.createLinearGradient(x*3,top,x*3,top+wh);
+  grad.addColorStop(0,`rgb(${Math.floor(shade*.58)},${Math.floor(shade*.88)},${shade})`);
+  grad.addColorStop(.5,`rgb(${Math.floor(shade*.35)},${Math.floor(shade*.72)},${Math.floor(shade*.95)})`);
+  grad.addColorStop(1,`rgb(${Math.floor(shade*.25)},${Math.floor(shade*.58)},${Math.floor(shade*.78)})`);
+  ctx.fillStyle=grad;ctx.fillRect(x*3,top,3,wh);
+  ctx.fillStyle='rgba(230,255,255,.22)';ctx.fillRect(x*3,top,3,Math.max(1,wh*.035));
+ }
+ // floating bubble sprites, far-to-near
+ const visible=bubbles.filter(b=>!b.taken).map(b=>{let dx=b.x-px,dy=b.y-py;let d=Math.hypot(dx,dy),rel=Math.atan2(dy,dx)-angle;while(rel>Math.PI)rel-=2*Math.PI;while(rel< -Math.PI)rel+=2*Math.PI;return {b,d,rel}}).filter(o=>Math.abs(o.rel)<fov*.72&&o.d>.2).sort((a,b)=>b.d-a.d);
+ for(const o of visible){let sx=W/2+Math.tan(o.rel)/(Math.tan(fov/2))*W/2,sz=Math.min(100,H*.32/o.d),sy=horizon+sz*.15;ctx.save();ctx.globalAlpha=.9;let g=ctx.createRadialGradient(sx-sz*.25,sy-sz*.25,2,sx,sy,sz);g.addColorStop(0,'#fff');g.addColorStop(.25,'#d7ffff');g.addColorStop(.55,'#56eaff');g.addColorStop(1,'rgba(0,130,220,.2)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(sx,sy,sz*.42,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#eaffff';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.arc(sx-sz*.14,sy-sz*.16,sz*.09,0,7);ctx.fill();ctx.restore()}
+ // center reticle
+ ctx.strokeStyle='rgba(255,255,255,.9)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(W/2,H/2,9,0,7);ctx.moveTo(W/2-17,H/2);ctx.lineTo(W/2-5,H/2);ctx.moveTo(W/2+5,H/2);ctx.lineTo(W/2+17,H/2);ctx.moveTo(W/2,H/2-17);ctx.lineTo(W/2,H/2-5);ctx.moveTo(W/2,H/2+5);ctx.lineTo(W/2,H/2+17);ctx.stroke();
+}
+function update(dt){
+ if(!playing)return;
+ let speed=(keys.shift?3.5:2.2)*dt,forward=0,strafe=0;
+ if(keys.w||keys.arrowup)forward++;if(keys.s||keys.arrowdown)forward--;
+ if(keys.a)strafe--;if(keys.d)strafe++;
+ if(keys.arrowleft)angle-=1.8*dt;if(keys.arrowright)angle+=1.8*dt;
+ if(forward||strafe){let l=Math.hypot(forward,strafe);forward/=l;strafe/=l;move((Math.cos(angle)*forward-Math.sin(angle)*strafe)*speed,(Math.sin(angle)*forward+Math.cos(angle)*strafe)*speed)}
+ for(const b of bubbles){if(!b.taken&&Math.hypot(b.x-px,b.y-py)<.48){b.taken=true;score++;scoreEl.textContent=score;message.textContent=score===5?'✨ Paradise discovered! You collected every bubble!':'🫧 Bubble collected!';setTimeout(()=>{if(score<5)message.textContent='Explore the beautiful world!'},1400)}}
+}
+function loop(t){let dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
